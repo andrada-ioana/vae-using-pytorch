@@ -93,7 +93,49 @@ def test_q1():
     )
     plot_samples(cat_samples, "Q1: Uninitialized Categorical Decoder", vmax=255)
 
+class Encoder(nn.Module):
+    def __init__(self, latent_dim: int = 20, hidden_dim: int = 256):
+        super().__init__()
+        self.latent_dim = latent_dim
+
+        # Shared hidden layer mirroring the Decoder architecture
+        self.net = nn.Sequential(
+            nn.Linear(28 * 28, hidden_dim),
+            nn.ReLU(),
+        )
+        # Separate linear heads for mean and log-variance (deterministic mapping)
+        self.fc_mean = nn.Linear(hidden_dim, latent_dim)
+        self.fc_log_var = nn.Linear(hidden_dim, latent_dim)
+
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        Deterministically maps images x of shape (batch_size, 1, 28, 28)
+        or (batch_size, 28, 28) to (mean, log_var) of a diagonal Gaussian,
+        each with shape (batch_size, latent_dim).
+        """
+        x_flat = x.reshape(x.size(0), -1)
+        h = self.net(x_flat)
+        mean = self.fc_mean(h)
+        log_var = self.fc_log_var(h)
+        return mean, log_var
+
+def test_q2():
+    torch.manual_seed(0)
+    latent_dim = 20
+    dummy_x = torch.rand(16, 1, 28, 28)
+
+    enc = Encoder(latent_dim=latent_dim, hidden_dim=256)
+    with torch.no_grad():
+        mean, log_var = enc(dummy_x)
+
+    print("Encoder mean:", mean.shape, "| log_var:", log_var.shape)
+    print(
+        "Finite values:",
+        torch.isfinite(mean).all().item() and torch.isfinite(log_var).all().item(),
+    )
+
 
 if __name__ == "__main__":
-    test_q1()
+    # test_q1()
+    test_q2()
 
