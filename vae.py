@@ -5,7 +5,6 @@ from torch.distributions import Bernoulli, Categorical
 
 from helpers_4a import log_bernoulli, log_categorical
 
-
 class Decoder(nn.Module):
     def __init__(
         self,
@@ -47,6 +46,94 @@ class Decoder(nn.Module):
         h = h.view(batch_size, *self.image_shape, 256)
         return torch.softmax(h, dim=-1)
 
+class Encoder(nn.Module):
+    def __init__(self, latent_dim: int = 20, hidden_dim: int = 256):
+        super().__init__()
+        self.latent_dim = latent_dim
+
+        # Shared hidden layer mirroring the Decoder architecture
+        self.net = nn.Sequential(
+            nn.Linear(28 * 28, hidden_dim),
+            nn.ReLU(),
+        )
+        # Separate linear heads for mean and log-variance (deterministic mapping)
+        self.fc_mean = nn.Linear(hidden_dim, latent_dim)
+        self.fc_log_var = nn.Linear(hidden_dim, latent_dim)
+
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        Deterministically maps images x of shape (batch_size, 1, 28, 28)
+        or (batch_size, 28, 28) to (mean, log_var) of a diagonal Gaussian,
+        each with shape (batch_size, latent_dim).
+        """
+        x_flat = x.reshape(x.size(0), -1)
+        h = self.net(x_flat)
+        mean = self.fc_mean(h)
+        log_var = self.fc_log_var(h)
+        return mean, log_var
+
+def sample(mean: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
+    """
+    Samples z ~ N(mean, diag(exp(log_var))) via the reparametrization trick.
+    Inputs and output have shape (batch_size, latent_dim).
+    """
+    std = torch.exp(0.5 * log_var)
+    eps = torch.randn_like(std)
+    return mean + std * eps
+
+def kl(mean: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
+    """
+    Returns per-example KL divergence KL(N(mean, diag(exp(log_var))) || N(0, I)),
+    summed over the latent dimension. Output shape: (batch_size,).
+    """
+    return -0.5 * torch.sum(1.0 + log_var - mean.pow(2) - log_var.exp(), dim=-1)
+
+class VAE(nn.Module):
+    def __init__(
+        self,
+        latent_dim: int = 20,
+        hidden_dim: int = 256,
+        distribution: str = "bernoulli",
+    ):
+        super().__init__()
+        self.latent_dim = latent_dim
+        self.distribution = distribution
+        self.encoder = Encoder(latent_dim=latent_dim, hidden_dim=hidden_dim)
+        self.decoder = Decoder(
+            latent_dim=latent_dim,
+            hidden_dim=hidden_dim,
+            distribution=distribution,
+        )
+
+    def _make_distribution(self, probs: torch.Tensor):
+        if self.distribution == "bernoulli":
+            return Bernoulli(probs=probs)
+        return Categorical(probs=probs)
+
+    def forward(self, x: torch.Tensor):
+        """
+        Training forward pass.
+        Returns:
+            x_dist:  Bernoulli or Categorical distribution on image space
+            mean:    posterior mean, shape (batch_size, latent_dim)
+            log_var: posterior log-variance, shape (batch_size, latent_dim)
+        """
+        mean, log_var = self.encoder(x)
+        z = sample(mean, log_var)
+        probs = self.decoder(z)
+        return self._make_distribution(probs), mean, log_var
+
+    @torch.no_grad()
+    def sample(self, num_samples: int = 16, device=None) -> torch.Tensor:
+        """
+        Evaluation sampling: draws z ~ N(0, I) and samples images from the decoder.
+        Returns shape (num_samples, 1, 28, 28).
+        """
+        if device is None:
+            device = next(self.parameters()).device
+        z = torch.randn(num_samples, self.latent_dim, device=device)
+        probs = self.decoder(z)
+        return self._make_distribution(probs).sample()
 
 def plot_samples(samples: torch.Tensor, title: str, vmax: int, save_path: str | None = None):
     samples = samples.detach().cpu()
@@ -59,7 +146,6 @@ def plot_samples(samples: torch.Tensor, title: str, vmax: int, save_path: str | 
     if save_path:
         plt.savefig(save_path, dpi=150)
     plt.show()
-
 
 def test_q1():
     torch.manual_seed(0)
@@ -93,32 +179,6 @@ def test_q1():
     )
     plot_samples(cat_samples, "Q1: Uninitialized Categorical Decoder", vmax=255)
 
-class Encoder(nn.Module):
-    def __init__(self, latent_dim: int = 20, hidden_dim: int = 256):
-        super().__init__()
-        self.latent_dim = latent_dim
-
-        # Shared hidden layer mirroring the Decoder architecture
-        self.net = nn.Sequential(
-            nn.Linear(28 * 28, hidden_dim),
-            nn.ReLU(),
-        )
-        # Separate linear heads for mean and log-variance (deterministic mapping)
-        self.fc_mean = nn.Linear(hidden_dim, latent_dim)
-        self.fc_log_var = nn.Linear(hidden_dim, latent_dim)
-
-    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """
-        Deterministically maps images x of shape (batch_size, 1, 28, 28)
-        or (batch_size, 28, 28) to (mean, log_var) of a diagonal Gaussian,
-        each with shape (batch_size, latent_dim).
-        """
-        x_flat = x.reshape(x.size(0), -1)
-        h = self.net(x_flat)
-        mean = self.fc_mean(h)
-        log_var = self.fc_log_var(h)
-        return mean, log_var
-
 def test_q2():
     torch.manual_seed(0)
     latent_dim = 20
@@ -133,23 +193,6 @@ def test_q2():
         "Finite values:",
         torch.isfinite(mean).all().item() and torch.isfinite(log_var).all().item(),
     )
-
-def sample(mean: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
-    """
-    Samples z ~ N(mean, diag(exp(log_var))) via the reparametrization trick.
-    Inputs and output have shape (batch_size, latent_dim).
-    """
-    std = torch.exp(0.5 * log_var)
-    eps = torch.randn_like(std)
-    return mean + std * eps
-
-
-def kl(mean: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
-    """
-    Returns per-example KL divergence KL(N(mean, diag(exp(log_var))) || N(0, I)),
-    summed over the latent dimension. Output shape: (batch_size,).
-    """
-    return -0.5 * torch.sum(1.0 + log_var - mean.pow(2) - log_var.exp(), dim=-1)
 
 def test_q4():
     from torch.distributions import Normal, kl_divergence
@@ -187,9 +230,56 @@ def test_q4():
     print("Q4 kl(N(0,I)||N(0,I)):", kl_zero.tolist())
     print("Q4 grads flowing:", True)
 
+def test_q5():
+    torch.manual_seed(0)
+    batch_size, latent_dim = 16, 20
+
+    # Bernoulli VAE end-to-end (including ELBO loss + backward pass)
+    x_bern = torch.bernoulli(torch.full((batch_size, 1, 28, 28), 0.5))
+    vae_bern = VAE(latent_dim=latent_dim, hidden_dim=256, distribution="bernoulli")
+    x_dist, mean, log_var = vae_bern(x_bern)
+
+    assert isinstance(x_dist, Bernoulli)
+    assert mean.shape == (batch_size, latent_dim)
+    assert log_var.shape == (batch_size, latent_dim)
+
+    recon_lp = x_dist.log_prob(x_bern).sum(dim=(1, 2, 3))
+    recon_lp_helper = log_bernoulli(x_bern, x_dist.probs, reduction="sum", dim=(1, 2, 3))
+    assert recon_lp.shape == (batch_size,)
+    assert recon_lp_helper.shape == (batch_size,)
+
+    elbo = recon_lp - kl(mean, log_var)
+    loss = -elbo.mean()
+    loss.backward()
+    assert vae_bern.encoder.fc_mean.weight.grad is not None
+    assert vae_bern.decoder.net[0].weight.grad is not None
+
+    samples_bern = vae_bern.sample(num_samples=8)
+    assert samples_bern.shape == (8, 1, 28, 28)
+    assert torch.all((samples_bern == 0) | (samples_bern == 1))
+
+    # Categorical VAE end-to-end (smaller hidden_dim for fast CPU test)
+    x_cat = torch.randint(0, 256, (4, 1, 28, 28))
+    vae_cat = VAE(latent_dim=latent_dim, hidden_dim=64, distribution="categorical")
+    cat_dist, cat_mean, cat_log_var = vae_cat(x_cat.float() / 255.0)
+
+    assert isinstance(cat_dist, Categorical)
+    assert cat_mean.shape == (4, latent_dim)
+    assert cat_log_var.shape == (4, latent_dim)
+    assert cat_dist.log_prob(x_cat).sum(dim=(1, 2, 3)).shape == (4,)
+    assert log_categorical(
+        x_cat, cat_dist.probs, num_classes=256, reduction="sum", dim=(1, 2, 3, 4)
+    ).shape == (4,)
+
+    samples_cat = vae_cat.sample(num_samples=4)
+    assert samples_cat.shape == (4, 1, 28, 28)
+    assert torch.all((samples_cat >= 0) & (samples_cat <= 255))
+
+    print("Q5 Bernoulli ELBO loss:", round(loss.item(), 2), "| samples:", samples_bern.shape)
+    print("Q5 Categorical samples:", samples_cat.shape, "| grads flowing:", True)
 
 if __name__ == "__main__":
     # test_q1()
     # test_q2()
-    test_q4()
-
+    # test_q4()
+    test_q5()
