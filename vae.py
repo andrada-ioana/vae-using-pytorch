@@ -134,8 +134,62 @@ def test_q2():
         torch.isfinite(mean).all().item() and torch.isfinite(log_var).all().item(),
     )
 
+def sample(mean: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
+    """
+    Samples z ~ N(mean, diag(exp(log_var))) via the reparametrization trick.
+    Inputs and output have shape (batch_size, latent_dim).
+    """
+    std = torch.exp(0.5 * log_var)
+    eps = torch.randn_like(std)
+    return mean + std * eps
+
+
+def kl(mean: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
+    """
+    Returns per-example KL divergence KL(N(mean, diag(exp(log_var))) || N(0, I)),
+    summed over the latent dimension. Output shape: (batch_size,).
+    """
+    return -0.5 * torch.sum(1.0 + log_var - mean.pow(2) - log_var.exp(), dim=-1)
+
+def test_q4():
+    from torch.distributions import Normal, kl_divergence
+
+    torch.manual_seed(0)
+    batch_size, latent_dim = 16, 20
+    test_mean = torch.randn(batch_size, latent_dim, requires_grad=True)
+    test_log_var = torch.randn(batch_size, latent_dim, requires_grad=True)
+
+    # Test reparametrization sampling and gradient flow
+    z = sample(test_mean, test_log_var)
+    assert z.shape == (batch_size, latent_dim)
+    z.sum().backward()
+    assert test_mean.grad is not None and torch.isfinite(test_mean.grad).all()
+    assert test_log_var.grad is not None and torch.isfinite(test_log_var.grad).all()
+    assert torch.allclose(test_mean.grad, torch.ones_like(test_mean))
+
+    # Test closed-form KL divergence
+    kl_vals = kl(test_mean, test_log_var)
+    assert kl_vals.shape == (batch_size,)
+    assert torch.all(kl_vals >= -1e-6)
+
+    kl_zero = kl(torch.zeros(4, latent_dim), torch.zeros(4, latent_dim))
+    assert torch.allclose(kl_zero, torch.zeros(4), atol=1e-6)
+
+    std = torch.exp(0.5 * test_log_var)
+    kl_ref = kl_divergence(
+        Normal(test_mean, std),
+        Normal(torch.zeros_like(test_mean), torch.ones_like(std)),
+    ).sum(dim=-1)
+    assert torch.allclose(kl_vals, kl_ref, atol=1e-5)
+
+    print("Q4 sample shape:", z.shape)
+    print("Q4 kl shape:", kl_vals.shape, "| max diff vs PyTorch:", (kl_vals - kl_ref).abs().max().item())
+    print("Q4 kl(N(0,I)||N(0,I)):", kl_zero.tolist())
+    print("Q4 grads flowing:", True)
+
 
 if __name__ == "__main__":
     # test_q1()
-    test_q2()
+    # test_q2()
+    test_q4()
 
