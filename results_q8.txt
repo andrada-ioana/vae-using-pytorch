@@ -49,7 +49,6 @@ Epoch 47 | Train -ELBO: 145.73 (recon 139.42, KL 6.31) | Val -ELBO: 151.96
 Epoch 48 | Train -ELBO: 145.62 (recon 139.30, KL 6.32) | Val -ELBO: 151.89
 Epoch 49 | Train -ELBO: 145.49 (recon 139.17, KL 6.32) | Val -ELBO: 152.00
 Epoch 50 | Train -ELBO: 145.36 (recon 139.04, KL 6.32) | Val -ELBO: 151.79
-Plotted 10000 points and 352 images (seed 0)
 === Q8: bernoulli VAE (latent_dim=2, hidden_dim=256, batch_size=128, lr=1e-03, epochs=50, seed=1) ===
 Epoch 01 | Train -ELBO: 199.36 (recon 192.21, KL 7.16) | Val -ELBO: 176.57
 Epoch 02 | Train -ELBO: 169.52 (recon 164.04, KL 5.48) | Val -ELBO: 166.88
@@ -153,3 +152,4 @@ Epoch 48 | Train -ELBO: 143.19 (recon 136.86, KL 6.33) | Val -ELBO: 147.41
 Epoch 49 | Train -ELBO: 143.12 (recon 136.77, KL 6.36) | Val -ELBO: 147.45
 Epoch 50 | Train -ELBO: 143.00 (recon 136.63, KL 6.37) | Val -ELBO: 147.42
 Q8 final Val -ELBO over seeds (0, 1, 2): mean 149.76, min 147.42, max 151.79
+Plotted 10000 points, 314 images, and 391 images in the centre
