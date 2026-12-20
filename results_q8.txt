@@ -152,4 +152,4 @@ Epoch 48 | Train -ELBO: 143.19 (recon 136.86, KL 6.33) | Val -ELBO: 147.41
 Epoch 49 | Train -ELBO: 143.12 (recon 136.77, KL 6.36) | Val -ELBO: 147.45
 Epoch 50 | Train -ELBO: 143.00 (recon 136.63, KL 6.37) | Val -ELBO: 147.42
 Q8 final Val -ELBO over seeds (0, 1, 2): mean 149.76, min 147.42, max 151.79
-Plotted 10000 points, 314 images, and 391 images in the centre
+Plotted 10000 points, 237 images, and 301 images in the centre

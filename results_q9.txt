@@ -315,4 +315,4 @@ Latent samples, Gaussian prior, seed 1: mean (1.79, -0.89), std (2.40, 1.30), co
 Latent samples, Gaussian prior, seed 2: mean (1.98, -0.94), std (2.59, 1.30), correlation 0.77
 Val -ELBO of the control model: 149.9479
 Val -ELBO of the rewritten model: 149.9479
-Plotted 10000 points, 182 images, and 216 images in the centre
+Plotted 10000 points, 133 images, and 169 images in the centre

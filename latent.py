@@ -176,7 +176,7 @@ def draw_prior(ax, prior, zorder=4):
     circle = np.stack([np.cos(angles), np.sin(angles)])
     for r in (1, 2):
         x, y = mean[:, None] + r * np.linalg.cholesky(cov) @ circle
-        ax.plot(x, y, color="black", lw=1, ls="--", zorder=zorder, label="prior (1 and 2 std)" if r == 1 else None)
+        ax.plot(x, y, color="black", lw=1, ls="--", zorder=zorder, label="prior" if r == 1 else None)
 
 
 def limits(means):
@@ -193,23 +193,23 @@ def setup_axes(ax, xlim, ylim, title):
 
 
 def draw_points(ax, means, labels, prior):
-    ax.scatter(means[:, 0], means[:, 1], c=np.array(CLASS_COLORS)[labels], s=5, alpha=0.5, linewidths=0)
+    ax.scatter(means[:, 0], means[:, 1], c=np.array(CLASS_COLORS)[labels], s=3, alpha=0.5, linewidths=0)
     draw_prior(ax, prior)
 
 
 def add_legend(ax):
     for digit in range(10):
         ax.scatter([], [], color=CLASS_COLORS[digit], s=25, label=str(digit))
-    ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False, fontsize=9)
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), frameon=False, handlelength=1.2)
 
 
 def plot_latent_points(means, labels, prior, title, save_path):
     """Scatter plot of the latent vectors, colored by class."""
-    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    fig, ax = plt.subplots(figsize=(4.2, 4.2))
     draw_points(ax, means, labels, prior)
     setup_axes(ax, *limits(means), title)
     add_legend(ax)
-    fig.savefig(save_path, dpi=200, bbox_inches="tight")
+    fig.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -218,14 +218,14 @@ def plot_comparison(results, save_path):
     xlims, ylims = zip(*[limits(means) for means, _, _, _ in results])
     ylim = (min(y[0] for y in ylims), max(y[1] for y in ylims))
     widths = [x[1] - x[0] for x in xlims]
-    inches = 12 / sum(widths)
-    fig, axes = plt.subplots(1, len(results), figsize=(12 + 1.5, inches * (ylim[1] - ylim[0]) + 0.8),
-                             gridspec_kw={"width_ratios": widths, "wspace": 0.12})
+    inches = 6.5 / sum(widths)
+    fig, axes = plt.subplots(1, len(results), figsize=(6.5 + 1.2, inches * (ylim[1] - ylim[0]) + 0.6),
+                             gridspec_kw={"width_ratios": widths, "wspace": 0.2})
     for ax, xlim, (means, labels, prior, title) in zip(axes, xlims, results):
         draw_points(ax, means, labels, prior)
         setup_axes(ax, xlim, ylim, title)
     add_legend(axes[-1])
-    fig.savefig(save_path, dpi=200, bbox_inches="tight")
+    fig.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -238,7 +238,7 @@ def select_spread_out(means, min_dist):
     return kept
 
 
-def plot_latent_images(means, labels, images, prior, title, save_path, xlim, ylim, images_per_axis=36):
+def plot_latent_images(means, labels, images, prior, title, save_path, xlim, ylim, images_per_axis=30):
     """
     The scatter plot with the points replaced by the original greyscale images, for points within the limits.
     The ink takes the class color and the background is transparent. Returns the number of images drawn.
@@ -249,7 +249,7 @@ def plot_latent_images(means, labels, images, prior, title, save_path, xlim, yli
                             & (means[:, 1] > ylim[0] + size / 2) & (means[:, 1] < ylim[1] - size / 2))
     kept = inside[select_spread_out(means[inside], size)]
 
-    fig, ax = plt.subplots(figsize=(6.5 * width / max(width, height), 6.5 * height / max(width, height)))
+    fig, ax = plt.subplots(figsize=(4.4 * width / max(width, height), 4.4 * height / max(width, height)))
     for i in kept:
         rgba = np.empty((28, 28, 4))
         rgba[..., :3] = to_rgb(CLASS_COLORS[labels[i]])
@@ -258,7 +258,7 @@ def plot_latent_images(means, labels, images, prior, title, save_path, xlim, yli
         ax.imshow(rgba, extent=(x - size / 2, x + size / 2, y - size / 2, y + size / 2), zorder=3)
     draw_prior(ax, prior, zorder=2)  # behind the digits
     setup_axes(ax, xlim, ylim, title)
-    fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    fig.savefig(save_path, dpi=450, bbox_inches="tight")
     plt.close(fig)
     return len(kept)
 
@@ -275,7 +275,7 @@ def plot_all(model, val_set, prior, title, name):
     n_full = plot_latent_images(means, labels, images, prior, title, f"figures/{name}_latent_images.png",
                                 *limits(means))
     n_zoom = plot_latent_images(means, labels, images, prior, f"{title} (centre)",
-                                f"figures/{name}_latent_images_centre.png", *zoom, images_per_axis=30)
+                                f"figures/{name}_latent_images_centre.png", *zoom, images_per_axis=26)
     print(f"Plotted {len(means)} points, {n_full} images, and {n_zoom} images in the centre")
     return means, labels
 
